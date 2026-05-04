@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>CIDADE GRANDE - Hierarquia</title>
+<style>
+body {
+    font-family: 'Courier New', Courier, monospace;
+    background: #000000; 
+    color: #00FF00; 
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    margin: 0;
+}
+
+.titulo-topo {
+    font-size: 3rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    letter-spacing: 5px;
+    text-shadow: 0 0 10px #00FF00;
+}
+
+.container {
+    width: 950px;
+    background: #0a0a0a;
+    padding: 30px;
+    border-radius: 5px;
+    border: 1px solid #00FF00;
+    box-shadow: 0 0 20px rgba(0, 255, 0, 0.2);
+}
+
+h2 {
+    text-align: center;
+    border-bottom: 1px solid #00FF00;
+    padding-bottom: 10px;
+}
+
+textarea {
+    width: 100%;
+    height: 200px;
+    background: #000;
+    color: #00FF00;
+    border: 1px solid #00FF00;
+    padding: 10px;
+    border-radius: 5px;
+    box-sizing: border-box;
+    outline: none;
+}
+
+.btn-group {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+button {
+    flex: 1;
+    padding: 12px;
+    background: transparent;
+    border: 1px solid #00FF00;
+    color: #00FF00;
+    font-weight: bold;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: 0.3s;
+}
+
+button:hover {
+    background: #00FF00;
+    color: #000;
+    box-shadow: 0 0 15px #00FF00;
+}
+
+#btnCopy {
+    border-color: #0088ff;
+    color: #0088ff;
+}
+
+#btnCopy:hover {
+    background: #0088ff;
+    color: #000;
+    box-shadow: 0 0 15px #0088ff;
+}
+
+pre {
+    background: #050505;
+    padding: 15px;
+    border-radius: 5px;
+    margin-top: 20px;
+    white-space: pre-wrap;
+    border-left: 3px solid #00FF00;
+    min-height: 50px;
+}
+</style>
+</head>
+<body>
+
+<h1 class="titulo-topo">CIDADE GRANDE</h1>
+
+<div class="container">
+    <h2>Gerador de Hierarquia PRO</h2>
+    <textarea id="input" placeholder="Cole seu JSON aqui..."></textarea>
+    
+    <div class="btn-group">
+        <button onclick="gerar()">Gerar Hierarquia</button>
+        <button id="btnCopy" onclick="copiar()">Copiar Hierarquia</button>
+    </div>
+
+    <pre id="output"></pre>
+</div>
+
+<script>
+function normalizar(texto){
+    if(!texto) return "";
+    texto = texto.normalize("NFKD");
+    texto = texto.replace(/[̀-ͯ]/g, "");
+    const map = {
+        '𝑳':'L','𝒊':'I','𝒅':'D','𝑹':'R','𝒆':'E','𝒄':'C',
+        '𝓛':'L','𝓲':'I','𝓭':'D','𝓡':'R','𝓮':'E','𝓬':'C'
+    };
+    texto = texto.split('').map(c => map[c] || c).join('');
+    texto = texto.replace(/[^a-zA-Z0-9]/g, "");
+    return texto.toUpperCase();
+}
+
+function detectarCargo(nick, roles){
+    const n = normalizar(nick);
+    if(n.includes("MASTER") || n.includes("DONO") || n.includes("MEDUSA")) return "MASTER";
+    if(n.includes("ADM")) return "ADM";
+    if(n.includes("RESP")) return "RESP.REC";
+    if(n.includes("AUX")) return "AUX.REC";
+    if(n.includes("LID")) return "LID.REC";
+    if(n.includes("SUB")) return "SUB.REC";
+    if(n.includes("RECT")) return "REC-T";
+    if(n.includes("REC")) return "REC";
+    return "REC";
+}
+
+function gerar(){
+    let raw = document.getElementById("input").value;
+    raw = raw.replace(/,\s*}/g, "}");
+    raw = raw.replace(/,\s*]/g, "]");
+
+    let data;
+    try{
+        data = JSON.parse(raw);
+    }catch(e){
+        document.getElementById("output").innerText = ">> ERRO: JSON INVÁLIDO.";
+        return;
+    }
+
+    const cargos = {
+        "MASTER": [], "ADM": [], "RESP.REC": [], "AUX.REC": [], 
+        "LID.REC": [], "SUB.REC": [], "REC": [], "REC-T": []
+    };
+
+    data.forEach(item=>{
+        let nick = item.member?.nick || "";
+        let id = item.member?.user?.id || item.user?.id;
+        if(!id) return;
+        let cargo = detectarCargo(nick, item.member?.roles || []);
+        cargos[cargo].push(`<@${id}>`);
+    });
+
+    let total = 0;
+    let txt = "";
+    for(let c in cargos){
+        let lista = cargos[c];
+        total += lista.length;
+        txt += `**${c} (${lista.length})**\n`;
+        if(lista.length > 0) txt += lista.join("\n");
+        txt += "\n\n";
+    }
+
+    // Configuração de Data e Hora
+    const agora = new Date();
+    const dataFormatada = agora.toLocaleDateString("pt-BR");
+    const horaFormatada = agora.toLocaleTimeString("pt-BR", { hour: '2-digit', minute: '2-digit' });
+
+    txt += "━━━━━━━━━━━━━━━━━━━━\n";
+    txt += `**Total: ${total} Membros**\n`;
+    txt += `**Hierarquia atualizada em ${dataFormatada} - ${horaFormatada}**`;
+
+    document.getElementById("output").innerText = txt;
+}
+
+function copiar() {
+    const output = document.getElementById("output").innerText;
+    if(!output || output.startsWith(">> ERRO")) return;
+
+    navigator.clipboard.writeText(output).then(() => {
+        const btn = document.getElementById("btnCopy");
+        const originalText = btn.innerText;
+        btn.innerText = "COPIADO!";
+        setTimeout(() => { btn.innerText = originalText; }, 2000);
+    });
+}
+</script>
+</body>
+</html>
